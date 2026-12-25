@@ -867,3 +867,9 @@ input[type="range"]::-webkit-slider-thumb {
 .style-row { display: flex; align-items: center; gap: 8px; padding: 2px 2px 6px; }
 .style-label { font-size: 12.5px; color: var(--muted); flex: none; }
 .style-opts button { padding: 5px 11px; }
+
+.line-copy-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.quote-copy.line-copy{position:static;padding:4px 9px;min-height:24px;font-size:12px}
+.bubble blockquote.has-copy{padding-bottom:40px}
+
+.bubble blockquote .quote-copy.line-copy{position:static}
