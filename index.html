@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<title>狗头军师</title>
+<meta name="description" content="先接住情绪，再分析关系，最后给能执行的建议。">
+<meta name="theme-color" content="#FAF6F1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14100E" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="狗头军师">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
+<meta name="format-detection" content="telephone=no">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" href="./icons/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="stylesheet" href="./assets/app.css?v=20261225g">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="seal" aria-hidden="true">军</span>
+      <div class="brand-text">
+        <h1>狗头军师</h1>
+        <p id="brandSub">先接住情绪，再一起想办法</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btnProfile" class="icon-btn" type="button" aria-label="关系档案">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 1 0-4-4 4 4 0 0 0 4 4Zm0 2c-3.9 0-7 2.2-7 4.9V21h14v-2.1c0-2.7-3.1-4.9-7-4.9Z"/></svg>
+      </button>
+      <button id="btnSettings" class="icon-btn" type="button" aria-label="设置">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4Zm8-3.2c0-.6-.1-1.2-.2-1.7l1.7-1.3-1.7-3-2 .8a7.9 7.9 0 0 0-2.9-1.7L14.6 3H9.4l-.3 2.1a7.9 7.9 0 0 0-2.9 1.7l-2-.8-1.7 3 1.7 1.3a8.6 8.6 0 0 0 0 3.4L2.5 15l1.7 3 2-.8a7.9 7.9 0 0 0 2.9 1.7l.3 2.1h5.2l.3-2.1a7.9 7.9 0 0 0 2.9-1.7l2 .8 1.7-3-1.7-1.3c.1-.5.2-1.1.2-1.7Z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main id="chat" class="chat">
+    <section id="empty" class="empty">
+      <div class="empty-emblem" aria-hidden="true">
+        <span>军</span>
+      </div>
+      <h2>先把情绪接住，<br>再一起想办法。</h2>
+      <p class="empty-sub">说说你的处境、贴一段聊天记录，或者只讲一句「对方最近回得很慢」。我不会替你读心，但会帮你把事实、猜测和你真正能做的选择分开。</p>
+
+      <div class="quick-grid">
+        <button class="quick-card" data-quick="story" type="button">
+          <span class="q-title">讲讲我的情况</span>
+          <span class="q-desc">从情绪开始，慢慢说</span>
+        </button>
+        <button class="quick-card" data-quick="reply" type="button">
+          <span class="q-title">这句话怎么回</span>
+          <span class="q-desc">给我一条能直接发的</span>
+        </button>
+        <button class="quick-card" data-quick="profile" type="button">
+          <span class="q-title">建立关系档案</span>
+          <span class="q-desc">MBTI、评分、目标</span>
+        </button>
+        <button class="quick-card" data-quick="decide" type="button">
+          <span class="q-title">继续还是退出</span>
+          <span class="q-desc">把账算清楚再决定</span>
+        </button>
+      </div>
+
+      <p class="empty-foot">档案与对话只保存在这台手机上 · 建议仅供参考</p>
+    </section>
+    <div id="messages" class="messages"></div>
+  </main>
+
+  <div id="offlineBar" class="offline-bar" hidden>当前没有网络，军师暂时无法回应</div>
+
+  <footer class="composer-wrap" id="composerWrap">
+    <div id="optsBar" class="opts-bar" hidden>
+      <button id="optsSummary" class="opts-summary" type="button" aria-label="展开选项">
+        <span id="optsSummaryText" class="opts-summary-text"></span>
+        <span class="opts-summary-action">展开⌄</span>
+      </button>
+    </div>
+    <div id="optsPanel">
+    <div class="style-row">
+      <span class="style-label">风格</span>
+      <div class="segmented style-opts" role="tablist" aria-label="风格">
+        <button type="button" data-style="gtjs" class="on">狗头军师</button>
+        <button type="button" data-style="tong">童锦程</button>
+        <button type="button" data-style="both">双视角</button>
+      </div>
+    </div>
+    <div class="mode-row">
+      <div class="segmented" role="tablist" aria-label="模式">
+        <button type="button" data-mode="deep" class="on">深度军师</button>
+        <button type="button" data-mode="quick">快速回复</button>
+        <button type="button" data-mode="greet">话题</button>
+      </div>
+      <div id="greetOpts" class="segmented greet-opts" hidden>
+        <button type="button" data-greet="meet">开场白</button>
+        <button type="button" data-greet="ice" class="on">破冰话题</button>
+        <button type="button" data-greet="chat">聊天话题</button>
+      </div>
+      <div id="quickOpts" class="quick-opts" hidden>
+        <select id="quickScene" aria-label="场景">
+          <option value="日常接话" selected>日常接话</option>
+          <option value="对方倾诉">对方倾诉</option>
+          <option value="轻松调侃">轻松调侃</option>
+          <option value="主动邀约">主动邀约</option>
+          <option value="对方说忙">对方说忙</option>
+          <option value="回应冷淡">回应冷淡</option>
+          <option value="临时取消">临时取消</option>
+          <option value="冲突修复">冲突修复</option>
+          <option value="确认关系">确认关系</option>
+          <option value="体面退出">体面退出</option>
+        </select>
+        <select id="quickTone" aria-label="语气">
+          <option value="稳妥" selected>自然</option>
+          <option value="共情">温柔</option>
+          <option value="幽默">幽默</option>
+          <option value="会撩">会撩</option>
+          <option value="直接">直接</option>
+          <option value="有边界">有边界</option>
+        </select>
+        <select id="quickRelation" aria-label="关系">
+          <option value="不确定" selected>关系不确定</option>
+          <option value="刚认识">刚认识</option>
+          <option value="暧昧中">暧昧中</option>
+          <option value="恋爱中">恋爱中</option>
+          <option value="闹矛盾">闹矛盾</option>
+          <option value="分开后">分开后</option>
+        </select>
+        <select id="quickGoal" aria-label="目标">
+          <option value="理解" selected>目标：理解</option>
+          <option value="推进">目标：推进</option>
+          <option value="修复">目标：修复</option>
+          <option value="确认">目标：确认</option>
+          <option value="退出">目标：退出</option>
+        </select>
+      </div>
+      <button id="optsCollapse" class="opts-collapse" type="button" aria-label="收起选项">收起⌃</button>
+    </div>
+    <div id="chips" class="chips">
+      <button class="chip" data-chip="analyze" type="button">分析这段聊天</button>
+      <button class="chip" data-chip="reply" type="button">这句话怎么回</button>
+      <button class="chip" data-chip="invite" type="button">怎么约她</button>
+      <button class="chip" data-chip="cold" type="button">我们在冷战</button>
+      <button class="chip" data-chip="exit" type="button">要不要退出</button>
+    </div>
+    </div>
+    <div id="shotStrip" class="shot-strip" hidden></div>
+    <form id="composer" class="composer" autocomplete="off">
+      <label class="attach-btn" for="shotInput" aria-label="上传聊天截图" title="上传聊天截图">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+      </label>
+      <input id="shotInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>
+      <textarea id="input" rows="1" placeholder="说点什么，贴聊天记录，或点 + 传截图…" enterkeyhint="send" aria-label="输入消息"></textarea>
+      <button id="btnSend" class="send" type="submit" aria-label="发送">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11.3 4.3a1 1 0 0 1 1.4 0l6 6a1 1 0 0 1-1.4 1.4L13 7.4V19a1 1 0 1 1-2 0V7.4l-4.3 4.3a1 1 0 0 1-1.4-1.4l6-6Z"/></svg>
+      </button>
+      <button id="btnStop" class="send stop" type="button" hidden aria-label="停止生成">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+      </button>
+    </form>
+    <p class="fineprint">内容仅存本机浏览器 · 截图只发给你填的接口识别，不存本机</p>
+  </footer>
+</div>
+
+<button id="btnConvs" class="conv-tab" type="button" aria-label="对话列表（按住可拖动换边）" title="对话列表 · 按住可拖动">
+  <span class="conv-tab-icon" aria-hidden="true">☰</span>
+  <span class="conv-tab-text" aria-hidden="true">对话</span>
+</button>
+
+<div id="scrim" class="scrim" hidden></div>
+
+<section id="sheetConvs" class="sheet" role="dialog" aria-modal="true" aria-labelledby="convsTitle" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="convsTitle">对话</h2>
+    <button class="link-btn" data-close type="button">完成</button>
+  </div>
+  <div class="sheet-body">
+    <button id="btnNewConv" class="primary-btn conv-new" type="button">＋ 新建副对话（新人）</button>
+    <p class="hint">主对话是长期用的，档案和记忆都在里面。副对话一人一组，默认一次性，不碰主对话的记忆；聊上了可以转长期，没回的直接删。</p>
+    <div id="convList" class="conv-list"></div>
+  </div>
+</section>
+
+<section id="sheetSettings" class="sheet" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="settingsTitle">设置</h2>
+    <button class="link-btn" data-close type="button">完成</button>
+  </div>
+  <div class="sheet-body">
+    <div id="connState" class="conn-state">
+      <span class="dot"></span><span id="connText">正在检查模型连接…</span>
+    </div>
+
+    <label class="field">
+      <span class="field-label">接口地址 <em>Base URL</em></span>
+      <input id="cfgBase" type="url" inputmode="url" spellcheck="false" placeholder="https://api.deepseek.com">
+    </label>
+
+    <label class="field">
+      <span class="field-label">模型 <em>Model</em></span>
+      <div class="field-row">
+        <input id="cfgModel" type="text" list="modelList" spellcheck="false" placeholder="deepseek-flash">
+        <button id="btnFetchModels" class="ghost-btn" type="button">拉取</button>
+      </div>
+      <datalist id="modelList"></datalist>
+    </label>
+
+    <label class="field">
+      <span class="field-label">看图模型 <em>截图识别用，留空则用上面的模型</em></span>
+      <input id="cfgVision" type="text" spellcheck="false" placeholder="留空 = 用上面的模型">
+    </label>
+
+    <label class="field">
+      <span class="field-label">判断模型 <em>快速模式选策略，留空则用主模型</em></span>
+      <input id="cfgJudge" type="text" spellcheck="false" placeholder="留空 = 用主模型（官方接口可填 deepseek-flash）">
+    </label>
+
+    <label class="field">
+      <span class="field-label">回复模型 <em>快速模式生成候选，留空则用主模型</em></span>
+      <input id="cfgReply" type="text" spellcheck="false" placeholder="留空 = 用主模型（默认 deepseek-flash）">
+    </label>
+
+    <label class="field">
+      <span class="field-label">API Key <em>只存在这台手机</em></span>
+      <div class="field-row">
+        <input id="cfgKey" type="password" spellcheck="false" placeholder="sk-…" autocomplete="off">
+        <button id="btnEye" class="ghost-btn" type="button">显示</button>
+      </div>
+    </label>
+
+    <div class="field">
+      <span class="field-label">温度 <em id="tempVal">0.7</em></span>
+      <input id="cfgTemp" type="range" min="0" max="1.3" step="0.1">
+    </div>
+
+    <label class="switch-row">
+      <span>显示思考过程</span>
+      <input id="cfgReason" type="checkbox" class="switch">
+    </label>
+
+    <div class="divider"><span>配置码</span></div>
+    <p class="hint">换手机时，把这里的配置码复制过去粘贴即可，免去手填 Key。</p>
+    <div class="field-row">
+      <button id="btnCopyCfg" class="ghost-btn wide" type="button">复制配置码</button>
+      <button id="btnImportCfg" class="ghost-btn wide" type="button">粘贴导入</button>
+    </div>
+
+    <div class="divider"><span>数据</span></div>
+    <div class="field-row">
+      <button id="btnMemory" class="ghost-btn wide" type="button">长期记忆</button>
+      <button id="btnClear" class="ghost-btn wide danger" type="button">清空当前对话</button>
+    </div>
+
+    <p class="about">狗头军师 · 移动版 v2.6（副对话＋选项收起＋童锦程风格＋侧边对话入口＋冷读术＋连招＋开场白资料＋去AI味）<br>技能内容来自 GitHub 开源项目 goutoujunshi（MIT）。档案、对话、Key 均保存在本机浏览器，不会上传到任何服务器。</p>
+  </div>
+</section>
+
+<section id="sheetProfile" class="sheet" role="dialog" aria-modal="true" aria-labelledby="profileTitle" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="profileTitle">关系档案</h2>
+    <button class="link-btn" data-close type="button">完成</button>
+  </div>
+  <div class="sheet-body">
+    <p class="hint" id="profileHint">填了会自动带进当前这组对话；每组副对话的档案互不影响。</p>
+
+    <div class="divider"><span>你</span></div>
+    <div class="grid-2">
+      <label class="field"><span class="field-label">MBTI</span><input id="pMeMbti" type="text" placeholder="INFP" spellcheck="false"></label>
+      <label class="field"><span class="field-label">主观评分 0–100</span><input id="pMeScore" type="number" min="0" max="100" placeholder="75"></label>
+    </div>
+    <div class="grid-2">
+      <label class="field"><span class="field-label">优势</span><input id="pMeStrong" type="text" placeholder="细腻、真诚"></label>
+      <label class="field"><span class="field-label">短板</span><input id="pMeWeak" type="text" placeholder="想太多、不敢开话题"></label>
+    </div>
+
+    <div class="divider"><span>对象 A</span></div>
+    <div class="grid-2">
+      <label class="field"><span class="field-label">代号</span><input id="pAMbtiCode" type="text" placeholder="A / 小鹿" spellcheck="false"></label>
+      <label class="field"><span class="field-label">MBTI</span><input id="pAMbti" type="text" placeholder="ENFJ" spellcheck="false"></label>
+    </div>
+    <div class="grid-2">
+      <label class="field"><span class="field-label">主观评分 0–100</span><input id="pAScore" type="number" min="0" max="100" placeholder="80"></label>
+      <label class="field"><span class="field-label">当前关系</span><input id="pARel" type="text" placeholder="暧昧 / 同事"></label>
+    </div>
+
+    <div class="divider"><span>对象 B（可选）</span></div>
+    <div class="grid-2">
+      <label class="field"><span class="field-label">代号</span><input id="pBMbtiCode" type="text" placeholder="B" spellcheck="false"></label>
+      <label class="field"><span class="field-label">MBTI</span><input id="pBMbti" type="text" placeholder="—" spellcheck="false"></label>
+    </div>
+    <div class="grid-2">
+      <label class="field"><span class="field-label">主观评分 0–100</span><input id="pBScore" type="number" min="0" max="100" placeholder="—"></label>
+      <label class="field"><span class="field-label">当前关系</span><input id="pBRel" type="text" placeholder="—"></label>
+    </div>
+
+    <div class="divider"><span>当前状态</span></div>
+    <label class="field">
+      <span class="field-label">目标</span>
+      <select id="pGoal">
+        <option value="">未定</option>
+        <option>推进</option>
+        <option>确认关系</option>
+        <option>修复</option>
+        <option>比较选择</option>
+        <option>退出</option>
+      </select>
+    </label>
+    <div class="field">
+      <span class="field-label">情绪强度 <em id="emoVal">5 / 10</em></span>
+      <input id="pEmo" type="range" min="0" max="10" step="1" value="5">
+    </div>
+    <label class="field">
+      <span class="field-label">经过 / 最近发生了什么</span>
+      <textarea id="pNotes" rows="4" placeholder="认识方式、多久、最近三件关键的事…"></textarea>
+    </label>
+
+    <div class="field-row">
+      <button id="btnSaveProfile" class="primary-btn" type="button">保存档案</button>
+      <button id="btnResetProfile" class="ghost-btn" type="button">清空</button>
+    </div>
+  </div>
+</section>
+
+<section id="sheetMemory" class="sheet" role="dialog" aria-modal="true" aria-labelledby="memoryTitle" hidden>
+  <div class="sheet-grab" aria-hidden="true"></div>
+  <div class="sheet-head">
+    <h2 id="memoryTitle">长期记忆</h2>
+    <button class="link-btn" data-close type="button">完成</button>
+  </div>
+  <div class="sheet-body">
+    <p class="hint" id="memoryHint">只记你允许记的事，随时可以删。只带进当前这组对话，不会串到其他人。</p>
+    <form id="memForm" class="field-row">
+      <input id="memInput" type="text" placeholder="例如：她说过不喜欢被连续追问" maxlength="120">
+      <button class="ghost-btn" type="submit">添加</button>
+    </form>
+    <ul id="memList" class="mem-list"></ul>
+    <p id="memEmpty" class="hint">还没有记录。同意之后，可以把重要背景写进来。</p>
+  </div>
+</section>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="./assets/vault.js"></script>
+<script src="./assets/app.js?v=20261225g"></script>
+</body>
+</html>
