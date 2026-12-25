@@ -1,10 +1,10 @@
 /* 狗头军师 · service worker —— 只缓存外壳，聊天请求一律走网络 */
-const VERSION = 'gtjs-v27';
+const VERSION = 'gtjs-v28';
 const SHELL = [
   './',
   './index.html',
-  './assets/app.css?v=20261225m',
-  './assets/app.js?v=20261225m',
+  './assets/app.css?v=20261225n',
+  './assets/app.js?v=20261225n',
   './assets/vault.js',
   './manifest.webmanifest',
   './icons/favicon.svg'
@@ -44,6 +44,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // v3.3：JS/CSS 网络优先，刷新必拿新版，断网才用缓存（防旧版 app.js 滞留）
+  if (/\.(js|css)(\?|$)/.test(url.pathname + url.search)) {
+    event.respondWith(
+      fetch(req).then((res) => {
+        if (res && res.status === 200) {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put(req, copy)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
   event.respondWith(
     caches.match(req).then((hit) => {
       if (hit) return hit;
