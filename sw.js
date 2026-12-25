@@ -1,10 +1,10 @@
 /* 狗头军师 · service worker —— 只缓存外壳，聊天请求一律走网络 */
-const VERSION = 'gtjs-v30';
+const VERSION = 'gtjs-v35';
 const SHELL = [
   './',
   './index.html',
-  './assets/app.css?v=20261226b',
-  './assets/app.js?v=20261226b',
+  './assets/app.css?v=20261226c',
+  './assets/app.js?v=20261226c',
   './assets/vault.js',
   './manifest.webmanifest',
   './icons/favicon.svg'

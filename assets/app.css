@@ -321,6 +321,17 @@ body {
 .quote-copy.done { color: var(--muted); border-color: var(--line); }
 .quote-copy.li-copy { margin-left: 8px; padding: 4px 9px; min-height: 24px; vertical-align: 1px; }
 .cand-copy-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.analysis-fold { margin: 2px 0 10px; }
+.analysis-fold > summary {
+  display: inline-block; list-style: none; cursor: pointer;
+  border: 1px solid var(--line); border-radius: 999px;
+  padding: 5px 12px; font-size: 12px; color: var(--muted);
+  -webkit-tap-highlight-color: transparent; user-select: none;
+}
+.analysis-fold > summary::-webkit-details-marker { display: none; }
+.analysis-fold > summary::after { content: ' ▸'; color: var(--accent); }
+.analysis-fold[open] > summary::after { content: ' ▾'; }
+.analysis-body { margin-top: 8px; }
 .bubble a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 .bubble hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 

@@ -1272,6 +1272,63 @@
     return out;
   }
 
+  /* v3.5 纯前端折叠：深度/话题的分析默认收起，粉框话术先露出来选；
+     点「看分析」展开。提示词与模型输出一字不改，只是把已有内容挪进折叠区。
+     话题每条的为什么/她接话后/往下聊折在该条粉框下；
+     深度粉框前的判断卡与双视角分析折到五条粉框之后。快速模式不折。 */
+  function foldAnalysis(bubble, m) {
+    const text = m.content || '';
+    const isTopic = /为什么[:：]|往下聊[:：]/.test(text);
+    const isDeep = /判断卡|独立分析|共同与分歧/.test(text) && !/策略判断|怎么看这轮/.test(text);
+    if (!isTopic && !isDeep) return;
+    const quotes = $$('blockquote', bubble);
+    if (quotes.length < 2) return;
+    const makeFold = (label) => {
+      const d = document.createElement('details');
+      d.className = 'analysis-fold';
+      const s = document.createElement('summary');
+      s.textContent = label;
+      const body = document.createElement('div');
+      body.className = 'analysis-body';
+      d.appendChild(s);
+      d.appendChild(body);
+      return { d, body };
+    };
+    const isHeading = (el) => /^H[1-6]$/.test(el.tagName) ||
+      (el.tagName === 'P' && /^#\d+/.test((el.textContent || '').trim()));
+    /* 粉框前的整体分析（深度判断卡/双视角；话题只有标题行则保留可见） */
+    const first = quotes[0];
+    const pre = [];
+    let node = bubble.firstChild;
+    while (node && node !== first) { const next = node.nextSibling; pre.push(node); node = next; }
+    const preText = pre.map((n) => n.textContent || '').join('').trim();
+    if (isDeep && preText.length > 30) {
+      const { d, body } = makeFold('看分析（判断与双视角）');
+      pre.forEach((n) => body.appendChild(n));
+      bubble.appendChild(d);
+      d.dataset.preFold = '1';
+    }
+    /* 每条粉框后的分析折到该条下面，直到下一条粉框或下一条编号标题 */
+    quotes.forEach((q) => {
+      const group = [];
+      let n = q.nextSibling;
+      while (n && n.tagName !== 'BLOCKQUOTE' && !(n.nodeType === 1 && isHeading(n)) &&
+             !(n.nodeType === 1 && n.classList && n.classList.contains('analysis-fold'))) {
+        const next = n.nextSibling;
+        group.push(n);
+        n = next;
+      }
+      const gText = group.map((x) => x.textContent || '').join('').trim();
+      if (!gText) return;
+      const { d, body } = makeFold('看分析');
+      group.forEach((x) => body.appendChild(x));
+      q.after(d);
+    });
+    /* 深度整体分析折叠移到最后（粉框与各自折叠之后） */
+    const preFold = bubble.querySelector('details.analysis-fold[data-pre-fold]');
+    if (preFold) bubble.appendChild(preFold);
+  }
+
   function decorateSendable(bubble, m) {
     const candidates = (m.quick && Array.isArray(m.quick.candidates)) ? m.quick.candidates : [];
     const quotes = $$('blockquote', bubble);
@@ -1305,6 +1362,7 @@
       });
       if (row.childNodes.length) bubble.appendChild(row);
     }
+    foldAnalysis(bubble, m);
   }
 
   function renderAiBubble(bubble, m) {
