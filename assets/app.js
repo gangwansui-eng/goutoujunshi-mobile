@@ -1196,9 +1196,7 @@
       '<div class="bubble"></div>' +
       '<div class="msg-meta">' +
         '<span class="t">' + timeLabel(m.ts) + '</span>' +
-        '<button type="button" class="copy-btn">复制</button>' +
-        (m.role === 'assistant' && m.quick && m.quick.draft ? '<button type="button" class="draft-btn">复制主回复</button>' : '') +
-        (m.role === 'assistant' && m.quick && m.quick.candidates ? m.quick.candidates.slice(1).map((c, i) => '<button type="button" class="cand-btn" data-i="' + (i + 1) + '">复制#' + (i + 2) + '</button>').join('') : '') +
+        '<button type="button" class="copy-btn">复制全文</button>' +
         (m.role === 'assistant' && m.error && m.retryable ? '<button type="button" class="retry-btn">重试</button>' : '') +
         (m.role === 'assistant' ? '<button type="button" class="regen-btn">重说</button>' : '') +
       '</div>';
@@ -1210,21 +1208,80 @@
       renderThinking(wrap, m);
     }
     $('.copy-btn', wrap).addEventListener('click', () => {
-      copyText(m.content || '').then(() => toast('已复制'));
+      copyText(m.content || '').then(() => toast('已复制全文'));
     });
-    const draftBtn = $('.draft-btn', wrap);
-    if (draftBtn) draftBtn.addEventListener('click', () => {
-      copyText(m.quick.draft).then(() => toast('主回复已复制'));
-    });
-    $$('.cand-btn', wrap).forEach((btn) => btn.addEventListener('click', () => {
-      copyText(m.quick.candidates[Number(btn.dataset.i)].text).then(() => toast('候选已复制'));
-    }));
     const regen = $('.regen-btn', wrap);
     if (regen) regen.addEventListener('click', () => regenerate(m.id));
     const retryBtn = $('.retry-btn', wrap);
     if (retryBtn) retryBtn.addEventListener('click', () => regenerate(m.id));
     msgEl.appendChild(wrap);
     return wrap;
+  }
+
+  /* 每条可发送文本旁的复制按钮（v2.9）：粉色引用框右下角小按钮，
+     点哪条复制哪条；底部只留复制全文+重说。 */
+  function makeInlineCopyBtn(text, label) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'quote-copy';
+    btn.textContent = '复制';
+    btn.setAttribute('aria-label', label || '复制这一条');
+    btn.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      copyText(cleanSendable(text)).then(() => {
+        btn.textContent = '已复制';
+        btn.classList.add('done');
+        toast('已复制这一条');
+        setTimeout(() => { btn.textContent = '复制'; btn.classList.remove('done'); }, 1600);
+      });
+    });
+    return btn;
+  }
+
+  function quoteText(q) {
+    /* 气泡未挂到页面时 innerText 会丢 <br> 换行，手动提取保分条 */
+    let out = '';
+    q.childNodes.forEach((n) => {
+      if (n.nodeType === 3) out += n.textContent;
+      else if (n.tagName === 'BR') out += '\n';
+      else if (!n.classList || !n.classList.contains('quote-copy')) out += n.textContent;
+    });
+    return out;
+  }
+
+  function decorateSendable(bubble, m) {
+    const candidates = (m.quick && Array.isArray(m.quick.candidates)) ? m.quick.candidates : [];
+    const quotes = $$('blockquote', bubble);
+    quotes.forEach((q, i) => {
+      /* 候选与粉色框一一对应时用候选原文；对不上就用框内文字 */
+      const text = (candidates.length === quotes.length && candidates[i] && candidates[i].text)
+        ? candidates[i].text
+        : quoteText(q);
+      q.classList.add('has-copy');
+      q.appendChild(makeInlineCopyBtn(text, '复制第' + (i + 1) + '条'));
+    });
+    /* 延伸链「第N步：她说…→你接：…」的接话部分也可单独复制 */
+    $$('li', bubble).forEach((li) => {
+      const raw = li.innerText || '';
+      const hit = /你接[:：]\s*(.+)$/.exec(raw.trim());
+      if (!hit || !hit[1].trim()) return;
+      const btn = makeInlineCopyBtn(hit[1].trim(), '复制这步接话');
+      btn.classList.add('li-copy');
+      li.appendChild(btn);
+    });
+    /* 兜底：有候选但正文里没识别到粉色框时，气泡底部补一排小按钮，
+       保证每条候选至少有一个复制入口 */
+    if (candidates.length && !quotes.length) {
+      const row = document.createElement('div');
+      row.className = 'cand-copy-row';
+      candidates.forEach((c, i) => {
+        if (!c || !c.text) return;
+        const btn = makeInlineCopyBtn(c.text, '复制第' + (i + 1) + '条');
+        btn.textContent = '复制#' + (i + 1);
+        row.appendChild(btn);
+      });
+      if (row.childNodes.length) bubble.appendChild(row);
+    }
   }
 
   function renderAiBubble(bubble, m) {
@@ -1241,6 +1298,8 @@
       html += '<span class="caret"></span>';
     }
     bubble.innerHTML = html;
+    /* 流式生成中不挂按钮免乱跳，生成完（或历史重渲染）再挂 */
+    if (!m.streaming && m.content) decorateSendable(bubble, m);
   }
 
   function renderThinking(wrap, m) {
