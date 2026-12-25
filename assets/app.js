@@ -1,4 +1,4 @@
-﻿/* 狗头军师 · 移动版
+/* 狗头军师 · 移动版
  * 纯前端：技能提示词 + 参考资料检索 + 流式对话
  * 数据只写 localStorage，Key 不上传任何服务器（只发给用户填的接口地址）。
  */
@@ -95,6 +95,13 @@
     if (!c || typeof c !== 'object') return null;
     const chat = Array.isArray(c.chat) ? c.chat : [];
     chat.forEach((m) => { if (m) m.streaming = false; });
+    // 切后台时页面被系统回收：最后一条是没回完的空回复，转成可一键重试，别留空气泡
+    const lastMsg = chat[chat.length - 1];
+    if (lastMsg && lastMsg.role === 'assistant' && !String(lastMsg.content || '').trim() && !lastMsg.quick) {
+      lastMsg.error = true;
+      lastMsg.retryable = true;
+      lastMsg.content = '刚才切到后台，页面被系统回收了，这条没回完。点下面「重试」重新生成，不用重新打字。';
+    }
     return {
       id: isMain ? 'main' : String(c.id || ('c' + Date.now().toString(36))),
       title: isMain ? '主对话' : (String(c.title || '').trim() || '新人'),
@@ -1118,6 +1125,7 @@
         '<button type="button" class="copy-btn">复制</button>' +
         (m.role === 'assistant' && m.quick && m.quick.draft ? '<button type="button" class="draft-btn">复制主回复</button>' : '') +
         (m.role === 'assistant' && m.quick && m.quick.candidates ? m.quick.candidates.slice(1).map((c, i) => '<button type="button" class="cand-btn" data-i="' + (i + 1) + '">复制#' + (i + 2) + '</button>').join('') : '') +
+        (m.role === 'assistant' && m.error && m.retryable ? '<button type="button" class="retry-btn">重试</button>' : '') +
         (m.role === 'assistant' ? '<button type="button" class="regen-btn">重说</button>' : '') +
       '</div>';
     const bubble = $('.bubble', wrap);
@@ -1139,6 +1147,8 @@
     }));
     const regen = $('.regen-btn', wrap);
     if (regen) regen.addEventListener('click', () => regenerate(m.id));
+    const retryBtn = $('.retry-btn', wrap);
+    if (retryBtn) retryBtn.addEventListener('click', () => regenerate(m.id));
     msgEl.appendChild(wrap);
     return wrap;
   }
@@ -1195,6 +1205,17 @@
     const bubble = $('.bubble', wrap);
     renderAiBubble(bubble, m);
     renderThinking(wrap, m);
+    if (m.error && m.retryable && !$('.retry-btn', wrap)) {
+      const meta = $('.msg-meta', wrap);
+      if (meta) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'retry-btn';
+        btn.textContent = '重试';
+        btn.addEventListener('click', () => regenerate(m.id));
+        meta.insertBefore(btn, $('.regen-btn', wrap));
+      }
+    }
     scrollBottom();
   }
 
@@ -1243,6 +1264,79 @@
     return '出错了：' + (err.message || String(err)).slice(0, 180);
   }
 
+
+  /* ---- 切后台恢复（v2.7）：iOS 切后台会掐断进行中的 fetch，
+   * 回来后自动重试一次，不把中断报成网络错误吓用户 ---- */
+  let hiddenDuringRequest = false;
+  let pendingAutoRetryId = 0;
+  const resumeWaiters = [];
+  function markHidden() {
+    if (state.busy) hiddenDuringRequest = true;
+    try { saveConvs(); } catch (e) { /* 草稿/选项/当前组立刻落盘 */ }
+  }
+  function markVisible() {
+    const bar = document.querySelector('#offlineBar');
+    if (bar && navigator.onLine !== false) bar.hidden = true;
+    while (resumeWaiters.length) { const w = resumeWaiters.shift(); w(); }
+    // 回来时挂着一条后台期间失败的错误：清掉并自动重试一次，不逼用户刷新
+    if (pendingAutoRetryId && !state.busy) {
+      const id = pendingAutoRetryId;
+      pendingAutoRetryId = 0;
+      const m = state.chat.find((x) => x.id === id);
+      if (m && m.error && m.retryable) { m.error = false; regenerate(id); }
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) markHidden(); else markVisible();
+  });
+  window.addEventListener('pagehide', markHidden);
+  window.addEventListener('pageshow', markVisible);
+  window.addEventListener('focus', markVisible);
+  function waitForVisible(signal) {
+    if (!document.hidden) return Promise.resolve();
+    return new Promise((resolve, reject) => {
+      const cleanup = () => {
+        const i = resumeWaiters.indexOf(done);
+        if (i >= 0) resumeWaiters.splice(i, 1);
+        if (signal) signal.removeEventListener('abort', onAbort);
+      };
+      const done = () => { cleanup(); resolve(); };
+      const onAbort = () => {
+        cleanup();
+        const e = new Error('已停止'); e.name = 'AbortError'; reject(e);
+      };
+      resumeWaiters.push(done);
+      if (signal) {
+        if (signal.aborted) onAbort();
+        else signal.addEventListener('abort', onAbort);
+      }
+    });
+  }
+  function isNetworkError(err) {
+    if (!err || err instanceof ApiError || err.name === 'AbortError') return false;
+    return /Failed to fetch|NetworkError|Load failed|network|timed out|timeout|请求超时/i.test(err.message || '') ||
+      err instanceof TypeError;
+  }
+  async function fetchWithTimeout(url, init, signal, timeoutMs) {
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const onAbort = () => ctrl.abort();
+    if (signal) {
+      if (signal.aborted) ctrl.abort();
+      else signal.addEventListener('abort', onAbort);
+    }
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs || 120000);
+    try {
+      return await fetch(url, Object.assign({}, init, { signal: ctrl.signal }));
+    } catch (e) {
+      if (timedOut && !(signal && signal.aborted)) throw new Error('请求超时，网络可能不稳定');
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener('abort', onAbort);
+    }
+  }
+
   async function chatStream(messages, onDelta, signal, opts) {
     const body = {
       model: state.cfg.model,
@@ -1251,15 +1345,14 @@
       temperature: opts && opts.temperature != null ? opts.temperature : Number(state.cfg.temperature || 0.7)
     };
     if (opts && opts.maxTokens) body.max_tokens = opts.maxTokens;
-    const res = await fetch(endpoint('/chat/completions'), {
+    const res = await fetchWithTimeout(endpoint('/chat/completions'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + state.cfg.key
       },
-      body: JSON.stringify(body),
-      signal: signal
-    });
+      body: JSON.stringify(body)
+    }, signal, 120000);
     if (!res.ok) {
       let detail = '';
       try { detail = (await res.text()).slice(0, 300); } catch (e) { /* ignore */ }
@@ -1273,7 +1366,13 @@
     let done = false;
 
     while (!done) {
-      const chunk = await reader.read();
+      const chunk = await Promise.race([
+        reader.read(),
+        new Promise((_, reject) => setTimeout(() => {
+          try { reader.cancel(); } catch (e) { /* ignore */ }
+          reject(new Error('请求超时，网络可能不稳定'));
+        }, 90000))
+      ]);
       if (chunk.done) break;
       buffer += decoder.decode(chunk.value, { stream: true });
       let nl;
@@ -1311,15 +1410,14 @@
       temperature: Number(state.cfg.temperature || 0.7)
     };
     if (jsonMode) body.response_format = { type: 'json_object' };
-    const res = await fetch(endpoint('/chat/completions'), {
+    const res = await fetchWithTimeout(endpoint('/chat/completions'), {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: 'Bearer ' + state.cfg.key
       },
-      body: JSON.stringify(body),
-      signal: signal
-    });
+      body: JSON.stringify(body)
+    }, signal, 120000);
     if (!res.ok) {
       let detail = '';
       try { detail = (await res.text()).slice(0, 300); } catch (e) { /* ignore */ }
@@ -1390,6 +1488,8 @@ const aiMsg = { id: ++state.seq, role: 'assistant', content: '', reasoning: '', 
 state.chat.push(aiMsg);
 appendMessageEl(aiMsg);
 scrollBottom(true);
+hiddenDuringRequest = false;
+saveConvs(); // 先落盘：切后台被系统回收也不丢这条
 
 const ctrl = new AbortController();
 state.ctrl = ctrl;
@@ -1402,12 +1502,14 @@ updateStreamingEl(aiMsg);
 });
 };
 
-try {
 let transcript = '';
-if (shots.length) {
+let transcriptDone = false;
+const attemptOnce = async () => {
+if (shots.length && !transcriptDone) {
 aiMsg.reasoning = '正在识别截图，先把对话转成文字…';
 schedule();
 transcript = (await transcribeShots(shots, ctrl.signal)).trim();
+transcriptDone = true;
 userMsg.content += '\n\n\n' + transcript;
 const bubble = $('.bubble', userEl);
 if (bubble) bubble.textContent = userMsg.content;
@@ -1512,7 +1614,7 @@ const judgeRaw = await chatOnce([
 ], state.cfg.judgeModel || state.cfg.model, ctrl.signal, true, { temperature: 0.3, maxTokens: 500});
 judge = parseJudgeDecision(judgeRaw);
 } catch (e) {
-if (e && e.name === 'AbortError') throw e;
+if (e && (e.name === 'AbortError' || (isNetworkError(e) && hiddenDuringRequest))) throw e;
 judge = null;
 }
 
@@ -1555,7 +1657,7 @@ const rankRaw = await chatOnce([
 const ranked = rankWeights(result.candidates, parseJsonLoose(rankRaw).scores || []);
 if (ranked) result.candidates = ranked;
 } catch (e) {
-if (e && e.name === 'AbortError') throw e;
+if (e && (e.name === 'AbortError' || (isNetworkError(e) && hiddenDuringRequest))) throw e;
 }
 } else if (result.candidates.length === 1) {
 result.candidates[0].weight = 100;
@@ -1584,6 +1686,28 @@ else aiMsg.reasoning += piece;
 schedule();
 }, ctrl.signal);
 }
+};
+try {
+for (let attemptNo = 0; ; attemptNo++) {
+try {
+await attemptOnce();
+break;
+} catch (err) {
+const interrupted = isNetworkError(err) && (hiddenDuringRequest || document.hidden);
+if (!interrupted || attemptNo >= 1 || ctrl.signal.aborted) throw err;
+aiMsg.error = false;
+aiMsg.content = '';
+aiMsg.quick = null;
+aiMsg.reasoning = '切到后台时连接断了，回到前台会自动继续…';
+schedule();
+updateStreamingEl(aiMsg);
+await waitForVisible(ctrl.signal);
+hiddenDuringRequest = false;
+aiMsg.reasoning = '已回到前台，正在继续…';
+schedule();
+updateStreamingEl(aiMsg);
+}
+}
 } catch (err) {
 let friendly = friendlyError(err);
 if (friendly && shots.length && err instanceof ApiError && (err.status === 400 || err.status === 404 || err.status === 422)) {
@@ -1591,7 +1715,10 @@ friendly += '\n\n也可能是当前模型不支持看图：去设置里给「看
 }
 if (friendly) {
 aiMsg.error = true;
-aiMsg.content = (aiMsg.content? aiMsg.content + '\n\n': '') + friendly;
+aiMsg.retryable = isNetworkError(err) || (err instanceof ApiError && err.status >= 500);
+if (aiMsg.retryable && document.hidden) pendingAutoRetryId = aiMsg.id;
+aiMsg.content = (aiMsg.content? aiMsg.content + '\n\n': '') + friendly +
+(aiMsg.retryable? '\n\n点下面「重试」就能重新生成，不用重新打字。': '');
 }
 } finally {
 aiMsg.streaming = false;
